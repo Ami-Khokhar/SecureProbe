@@ -1,0 +1,49 @@
+# SecureProbe GitLab CI/CD Pipeline Template
+#
+# Copy this file to your project's .gitlab-ci.yml or include it via:
+#   include:
+#     - project: 'your-group/securepro'
+#       file: '/templates/securepro_gitlab_ci.yml'
+#
+# Required CI/CD variables (set in Settings → CI/CD → Variables):
+#   - OPENROUTER_API_KEY : OpenRouter API key for LLM-powered analysis
+#   - GITLAB_TOKEN       : GitLab personal or project access token (for MR comments / issue creation)
+#
+# Optional CI/CD variables:
+#   - SECUREPRO_FAIL_ON  : Severity threshold (critical/high/medium/low). Default: high
+
+stages:
+  - security-scan
+
+securepro-scan:
+  stage: security-scan
+  image: python:3.11-slim
+  rules:
+    # Run on merge request pipelines
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # Run on pushes to main/staging
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH == "staging"
+    # Run on scheduled pipelines (e.g. weekly)
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    # Allow manual trigger from CI/CD → Pipelines → Run pipeline
+    - if: $CI_PIPELINE_SOURCE == "web"
+  variables:
+    GITLAB_TOKEN: $GITLAB_TOKEN
+    OPENROUTER_API_KEY: $OPENROUTER_API_KEY
+  before_script:
+    - pip install --quiet securepro
+    - mkdir -p reports
+  script:
+    - |
+      python -m securepro \
+        --config securepro.yml \
+        --fail-on "${SECUREPRO_FAIL_ON:-high}" \
+        --output-path ./reports \
+        --output-format markdown,html
+  artifacts:
+    when: always
+    paths:
+      - reports/
+    expire_in: 90 days
+  allow_failure: false

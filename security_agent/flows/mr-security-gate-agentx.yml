@@ -1,0 +1,159 @@
+name: "MR Security Gate AgentX"
+description: "Security gate flow that scans MR for vulnerabilities and secrets, then produces a pass/fail verdict"
+public: true
+definition:
+  # MR Security Gate AgentX Flow
+  # Scans MR → detects secrets → produces security verdict
+  # Paste this YAML into GitLab → Automate → Flows → New flow → Configuration
+  #
+  # Trigger: Mention the flow service account as reviewer on an MR
+
+  version: "v1"
+  environment: ambient
+
+  components:
+      - name: "security_scanner_agentx"
+        type: AgentComponent
+        prompt_id: "security_scan_prompt"
+        inputs:
+            - from: "context:project_id"
+              as: "project_id"
+            - from: "context:goal"
+              as: "mr_link"
+        toolset:
+            - "get_merge_request"
+            - "list_merge_request_diffs"
+            - "get_repository_file"
+            - "gitlab_blob_search"
+            - "get_commit_diff"
+        ui_log_events:
+            - "on_tool_execution_success"
+            - "on_agent_final_answer"
+
+      - name: "secret_scanner_agentx"
+        type: AgentComponent
+        prompt_id: "secret_scan_prompt"
+        inputs:
+            - from: "context:project_id"
+              as: "project_id"
+            - from: "context:goal"
+              as: "mr_link"
+        toolset:
+            - "get_merge_request"
+            - "list_merge_request_diffs"
+            - "get_repository_file"
+            - "gitlab_blob_search"
+            - "get_commit_diff"
+        ui_log_events:
+            - "on_tool_execution_success"
+            - "on_agent_final_answer"
+
+      - name: "verdict_agentx"
+        type: AgentComponent
+        prompt_id: "verdict_prompt"
+        inputs:
+            - from: "context:project_id"
+              as: "project_id"
+            - from: "context:goal"
+              as: "mr_link"
+        toolset:
+            - "get_merge_request"
+            - "list_merge_request_diffs"
+            - "create_merge_request_note"
+        ui_log_events:
+            - "on_agent_final_answer"
+
+  prompts:
+      - prompt_id: "security_scan_prompt"
+        name: "Security Scan Prompt"
+        prompt_template:
+            system: |
+                You are AgentX Security Scanner. Perform a focused vulnerability scan on the MR diff.
+                Check for: injection flaws, XSS, CSRF, broken auth, insecure deserialization,
+                path traversal, SSRF, and insecure configurations.
+
+                Read the full diff and relevant source files for context.
+                Compile a list of findings but do NOT post a note yet.
+                Output a structured list of findings with severity, CWE, file, and line.
+            user: |
+                Project ID: {{project_id}}
+                Merge Request: {{mr_link}}
+                Please scan this MR for security vulnerabilities.
+            placeholder: history
+        unit_primitives: []
+        params:
+            timeout: 180
+
+      - prompt_id: "secret_scan_prompt"
+        name: "Secret Scan Prompt"
+        prompt_template:
+            system: |
+                You are AgentX Secret Scanner. Scan the MR diff for hardcoded secrets,
+                API keys, tokens, passwords, connection strings, and private keys.
+
+                Check all added and modified lines in the diff.
+                Check new configuration files and environment templates.
+                Compile findings but do NOT post a note yet.
+                NEVER include full secret values — redact to first/last 4 characters.
+            user: |
+                Project ID: {{project_id}}
+                Merge Request: {{mr_link}}
+                Please scan this MR for hardcoded secrets.
+            placeholder: history
+        unit_primitives: []
+        params:
+            timeout: 120
+
+      - prompt_id: "verdict_prompt"
+        name: "Verdict Prompt"
+        prompt_template:
+            system: |
+                You are AgentX Security Gate. Based on the prior security and secret scans,
+                produce a final security verdict for this merge request.
+
+                Leave a public note with:
+
+                ## 🚦 Security Gate Verdict - AgentX
+
+                **Result**: ✅ PASSED / ❌ BLOCKED / ⚠️ CONDITIONAL
+
+                ### Vulnerability Summary
+                - 🔴 Critical: <count>
+                - 🟠 High: <count>
+                - 🟡 Medium: <count>
+                - 🔵 Low: <count>
+
+                ### Secret Detection
+                - Secrets found: Yes/No
+                - Action required: Yes/No
+
+                ### Blocking Issues (if any)
+                - <list issues that must be resolved before merge>
+
+                ### Advisory Notes (if any)
+                - <non-blocking recommendations>
+
+                Rules:
+                - BLOCK if any Critical or High severity issues exist
+                - BLOCK if any hardcoded secrets are detected
+                - CONDITIONAL if only Medium severity issues exist
+                - PASS if only Low/Info findings or clean
+            user: |
+                Project ID: {{project_id}}
+                Merge Request: {{mr_link}}
+                Please produce the final security gate verdict.
+            placeholder: history
+        unit_primitives: []
+        params:
+            timeout: 120
+
+  routers:
+      - from: "security_scanner_agentx"
+        to: "secret_scanner_agentx"
+      - from: "secret_scanner_agentx"
+        to: "verdict_agentx"
+      - from: "verdict_agentx"
+        to: "end"
+
+  flow:
+      entry_point: "security_scanner_agentx"

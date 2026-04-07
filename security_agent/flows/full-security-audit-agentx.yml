@@ -1,0 +1,201 @@
+name: "Full Security Audit AgentX"
+description: "Comprehensive security audit flow: vulnerability scan, secret detection, threat modeling, and compliance check with executive summary"
+public: true
+definition:
+  # Full Security Audit AgentX Flow
+  # Multi-step: Vulnerability Scan → Secret Detection → Threat Model → Compliance Check → Summary
+  # Paste this YAML into GitLab → Automate → Flows → New flow → Configuration
+  #
+  # Trigger: Mention or assign the flow service account as reviewer on any MR
+
+  version: "v1"
+  environment: ambient
+
+  components:
+      - name: "vulnerability_scanner_agentx"
+        type: AgentComponent
+        prompt_id: "vulnerability_scan_prompt"
+        inputs:
+            - from: "context:project_id"
+              as: "project_id"
+            - from: "context:goal"
+              as: "mr_link"
+        toolset:
+            - "get_merge_request"
+            - "list_merge_request_diffs"
+            - "get_repository_file"
+            - "gitlab_blob_search"
+            - "create_merge_request_note"
+        ui_log_events:
+            - "on_tool_execution_success"
+            - "on_agent_final_answer"
+
+      - name: "secret_detector_agentx"
+        type: AgentComponent
+        prompt_id: "secret_detection_prompt"
+        inputs:
+            - from: "context:project_id"
+              as: "project_id"
+            - from: "context:goal"
+              as: "mr_link"
+        toolset:
+            - "get_merge_request"
+            - "list_merge_request_diffs"
+            - "get_repository_file"
+            - "gitlab_blob_search"
+            - "create_merge_request_note"
+            - "get_commit_diff"
+        ui_log_events:
+            - "on_tool_execution_success"
+            - "on_agent_final_answer"
+
+      - name: "threat_modeler_agentx"
+        type: AgentComponent
+        prompt_id: "threat_model_prompt"
+        inputs:
+            - from: "context:project_id"
+              as: "project_id"
+            - from: "context:goal"
+              as: "mr_link"
+        toolset:
+            - "get_merge_request"
+            - "list_merge_request_diffs"
+            - "get_repository_file"
+            - "list_repository_tree"
+            - "create_merge_request_note"
+        ui_log_events:
+            - "on_tool_execution_success"
+            - "on_agent_final_answer"
+
+      - name: "compliance_checker_agentx"
+        type: AgentComponent
+        prompt_id: "compliance_check_prompt"
+        inputs:
+            - from: "context:project_id"
+              as: "project_id"
+            - from: "context:goal"
+              as: "mr_link"
+        toolset:
+            - "get_merge_request"
+            - "list_merge_request_diffs"
+            - "get_repository_file"
+            - "create_merge_request_note"
+        ui_log_events:
+            - "on_agent_final_answer"
+
+  prompts:
+      - prompt_id: "vulnerability_scan_prompt"
+        name: "Vulnerability Scan Prompt"
+        prompt_template:
+            system: |
+                You are Vulnerability Scanner AgentX. Perform a deep static analysis of the merge request.
+                Focus on: SQL injection, XSS, command injection, SSRF, XXE, path traversal,
+                insecure deserialization, broken authentication, and insecure direct object references.
+
+                Read the MR diff, then check full source files for context.
+                Leave an INTERNAL note with your vulnerability findings.
+
+                Format findings as:
+                ## 🔍 Vulnerability Scan - AgentX
+                - 🔴 Critical: [CWE-XXX] [description] (file:line)
+                - 🟠 High: [CWE-XXX] [description] (file:line)
+                - 🟡 Medium: [CWE-XXX] [description] (file:line)
+                - ✅ No critical vulnerabilities found (if clean)
+            user: |
+                Project ID: {{project_id}}
+                Merge Request: {{mr_link}}
+                Please perform a vulnerability scan of this merge request.
+            placeholder: history
+        unit_primitives: []
+        params:
+            timeout: 180
+
+      - prompt_id: "secret_detection_prompt"
+        name: "Secret Detection Prompt"
+        prompt_template:
+            system: |
+                You are Secret Detector AgentX. Scan the merge request for hardcoded secrets,
+                API keys, tokens, passwords, and sensitive configuration values.
+
+                Check all changed files and new files in the diff.
+                Look for patterns like API keys, connection strings, JWT secrets, private keys.
+                NEVER include full secret values in your report — redact them.
+
+                Format findings as:
+                ## 🔑 Secret Detection - AgentX
+                - 🔴 CRITICAL: [secret type] found in [file:line] — must rotate immediately
+                - 🟠 HIGH: [secret type] found in [file:line]
+                - 🟡 MEDIUM: Suspicious value in [file:line] — verify if placeholder
+                - ✅ No secrets detected (if clean)
+            user: |
+                Project ID: {{project_id}}
+                Merge Request: {{mr_link}}
+                Please scan this merge request for hardcoded secrets.
+            placeholder: history
+        unit_primitives: []
+        params:
+            timeout: 180
+
+      - prompt_id: "threat_model_prompt"
+        name: "Threat Model Prompt"
+        prompt_template:
+            system: |
+                You are Threat Modeler AgentX. Perform STRIDE threat modeling on the merge request changes.
+
+                Identify data flows, trust boundaries, and attack surfaces.
+                For each component, evaluate Spoofing, Tampering, Repudiation,
+                Information Disclosure, Denial of Service, and Elevation of Privilege risks.
+
+                Format as:
+                ## 🛡 Threat Model - AgentX
+                | # | STRIDE | Threat | Risk | Mitigation |
+                |---|--------|--------|------|------------|
+                ### Key Recommendations
+                - ...
+            user: |
+                Project ID: {{project_id}}
+                Merge Request: {{mr_link}}
+                Please perform threat modeling on this merge request.
+            placeholder: history
+        unit_primitives: []
+        params:
+            timeout: 180
+
+      - prompt_id: "compliance_check_prompt"
+        name: "Compliance Check Prompt"
+        prompt_template:
+            system: |
+                You are Compliance Checker AgentX. Review the merge request against OWASP ASVS
+                controls and security best practices.
+
+                Evaluate: input validation, authentication, session management, access control,
+                cryptography, error handling, data protection, and API security.
+
+                Leave a public note with:
+                ## ✅ Compliance Review - AgentX
+                **Status**: PASS / FAIL / NEEDS REVIEW
+                **Controls Evaluated**: <count>
+                **Violations**: <count>
+                | # | Control | Severity | File:Line | Issue |
+                |---|---------|----------|-----------|-------|
+            user: |
+                Project ID: {{project_id}}
+                Merge Request: {{mr_link}}
+                Please check this merge request for compliance violations.
+            placeholder: history
+        unit_primitives: []
+        params:
+            timeout: 120
+
+  routers:
+      - from: "vulnerability_scanner_agentx"
+        to: "secret_detector_agentx"
+      - from: "secret_detector_agentx"
+        to: "threat_modeler_agentx"
+      - from: "threat_modeler_agentx"
+        to: "compliance_checker_agentx"
+      - from: "compliance_checker_agentx"
+        to: "end"
+
+  flow:
+      entry_point: "vulnerability_scanner_agentx"

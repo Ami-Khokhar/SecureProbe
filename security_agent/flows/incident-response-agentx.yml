@@ -1,0 +1,150 @@
+name: "Incident Response AgentX"
+description: "Security incident response flow: analyze incident, assess blast radius, generate hotfix, and create remediation MR"
+public: true
+definition:
+  # Incident Response AgentX Flow
+  # Analyzes incident → assesses blast radius → generates hotfix → creates MR
+  # Paste this YAML into GitLab → Automate → Flows → New flow → Configuration
+  #
+  # Trigger: Assign the flow service account to a security incident issue
+
+  version: "v1"
+  environment: ambient
+
+  components:
+      - name: "incident_analyzer_agentx"
+        type: AgentComponent
+        prompt_id: "incident_analysis_prompt"
+        inputs:
+            - from: "context:project_id"
+              as: "project_id"
+            - from: "context:goal"
+              as: "issue_link"
+        toolset:
+            - "get_issue"
+            - "get_repository_file"
+            - "list_repository_tree"
+            - "gitlab_blob_search"
+            - "create_issue_note"
+        ui_log_events:
+            - "on_tool_execution_success"
+            - "on_agent_final_answer"
+
+      - name: "hotfix_generator_agentx"
+        type: AgentComponent
+        prompt_id: "hotfix_prompt"
+        inputs:
+            - from: "context:project_id"
+              as: "project_id"
+            - from: "context:goal"
+              as: "issue_link"
+        toolset:
+            - "get_issue"
+            - "get_repository_file"
+            - "list_repository_tree"
+            - "gitlab_blob_search"
+            - "create_commit"
+            - "create_merge_request"
+            - "create_issue_note"
+            - "update_issue"
+        ui_log_events:
+            - "on_tool_execution_success"
+            - "on_tool_execution_failed"
+            - "on_agent_final_answer"
+
+  prompts:
+      - prompt_id: "incident_analysis_prompt"
+        name: "Incident Analysis Prompt"
+        prompt_template:
+            system: |
+                You are AgentX Incident Responder. A security incident has been reported.
+                Your job is to rapidly analyze the incident and assess the blast radius.
+
+                Steps:
+                1. Read the incident issue for vulnerability details and reproduction steps
+                2. Identify the CWE classification and attack vector
+                3. Search the entire codebase for ALL instances of the vulnerable pattern
+                4. Read each affected file to understand context and severity
+                5. Assess blast radius:
+                   - Which endpoints/features are affected?
+                   - Is user data at risk?
+                   - Is the vulnerability actively exploitable?
+                6. Leave a structured note on the issue:
+
+                ## 🚨 Incident Analysis - AgentX
+                **Classification**: <CWE-XXX: description>
+                **Severity**: <Critical/High/Medium/Low>
+                **Exploitable**: <Yes/No/Unknown>
+
+                ### Affected Code
+                | File | Line(s) | Pattern | Risk |
+                |------|---------|---------|------|
+
+                ### Blast Radius
+                - <what is at risk>
+
+                ### Recommended Remediation
+                - <prioritized fix steps>
+
+                Do NOT make code changes yet. Analysis only.
+            user: |
+                Project ID: {{project_id}}
+                Issue: {{issue_link}}
+                Please analyze this security incident and assess the blast radius.
+            placeholder: history
+        unit_primitives: []
+        params:
+            timeout: 180
+
+      - prompt_id: "hotfix_prompt"
+        name: "Hotfix Prompt"
+        prompt_template:
+            system: |
+                You are AgentX Hotfix Generator. Based on the incident analysis,
+                implement an emergency security fix.
+
+                Steps:
+                1. Read the issue and the analysis note
+                2. Read ALL affected files identified in the analysis
+                3. Generate a hotfix commit:
+                   - Branch: hotfix/incident-<iid>
+                   - Message: "fix(security): emergency remediation for #<iid>"
+                4. Fix ALL instances of the vulnerability, not just the reported one
+                5. Apply secure coding best practices:
+                   - Parameterized queries for SQL injection
+                   - Output encoding for XSS
+                   - Input validation with allowlists
+                   - Safe deserialization methods
+                   - Environment variables instead of hardcoded secrets
+                6. Create a high-priority merge request:
+                   - Title: "HOTFIX(security): remediate #<iid> - <description>"
+                   - Description: incident link + root cause + changes summary
+                7. Update the issue with:
+
+                ## 🔧 Hotfix Applied - AgentX
+                **MR**: <link>
+                **Changes**: <summary>
+
+                ### Remaining Actions
+                - [ ] Review and merge hotfix MR
+                - [ ] Rotate any exposed credentials
+                - [ ] Review access/audit logs for exploitation
+                - [ ] Update WAF/monitoring rules
+                - [ ] Notify affected users (if applicable)
+            user: |
+                Project ID: {{project_id}}
+                Issue: {{issue_link}}
+                Please generate and commit the security hotfix.
+            placeholder: history
+        unit_primitives: []
+        params:
+            timeout: 300
+
+  routers:
+      - from: "incident_analyzer_agentx"
+        to: "hotfix_generator_agentx"
+      - from: "hotfix_generator_agentx"
+        to: "end"
+
+  flow:
+      entry_point: "incident_analyzer_agentx"

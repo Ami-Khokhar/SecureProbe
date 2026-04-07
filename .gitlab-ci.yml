@@ -1,0 +1,6 @@
+include:
+  - local: '/templates/securepro_gitlab_ci.yml'
+
+# This file includes the SecurePro scanning template located in the templates/ directory.
+# Ensure that GITLAB_TOKEN and ANTHROPIC_API_KEY (or OPENROUTER_API_KEY) are set 
+# in the GitLab CI/CD Settings > Variables.

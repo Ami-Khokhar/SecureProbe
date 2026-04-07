@@ -1,0 +1,124 @@
+# SecureProbe configuration file
+# Run: securepro --config securepro.yml
+
+# Target API base URL (required)
+base_url: "https://api.example.com"
+
+# Signup endpoint for creating test accounts (used when auth is not set)
+signup_endpoint: "/api/auth/signup"
+
+# Optional: explicit account-deletion route used during cleanup.
+# When set, AccountManager tries this first before its built-in fallbacks.
+# delete_endpoint: "/api/auth/account"
+
+# Optional: minimum milliseconds between HTTP requests (default: 200, anti-DoS).
+# Reduce for trusted local/dev targets. Also settable via --delay-ms CLI flag.
+# request_delay_ms: 50
+
+# ── Pre-existing authentication (optional) ─────────────────────────────────
+# Use this instead of signup_endpoint when the target API doesn't have a
+# public signup route, or uses an auth scheme SecureProbe can't automate
+# (e.g. OAuth, Supabase Auth, SSO).
+#
+# Strategies:
+#   bearer  — Authorization: Bearer <token>        (default)
+#   cookie  — Set cookie_name=<token> on requests
+#   apikey  — X-API-Key: <token>
+#   header  — <header_name>: <token>               (fully custom)
+#
+# auth:
+#   strategy: "bearer"
+#   token_a: "eyJhbGci..."      # required — UserA's auth token
+#   token_b: "eyJhbGci..."      # optional — UserB (needed for IDOR tests)
+#   user_id_a: "uuid-a"         # optional — helps IDOR tester target resources
+#   user_id_b: "uuid-b"         # optional
+#   # For cookie strategy:
+#   # cookie_name: "sb-access-token"
+#   # For header strategy:
+#   # header_name: "X-Custom-Auth"
+
+# Optional: path to codebase for static analysis
+# codebase_path: "./src"
+
+# Optional: explicit route list (if not using codebase_path)
+routes:
+  - path: "/api/users"
+    method: "GET"
+    auth_required: true
+    description: "List users"
+  - path: "/api/auth/login"
+    method: "POST"
+    auth_required: false
+    description: "Login endpoint"
+
+# LLM provider: "claude" (default)
+llm_provider: "claude"
+
+# Output formats: markdown, pdf, html (comma-separated in CLI)
+output_format:
+  - markdown
+  - html
+
+# Output directory for reports
+output_path: "./reports"
+
+# Exit with code 1 if any finding >= this severity
+# Values: critical, high, medium, low, null (disabled)
+fail_on: "high"
+
+# Rate limit testing configuration (optional)
+rate_limit:
+  # Explicit endpoints to test (empty = auto-detect auth endpoints)
+  endpoints: []
+  # Number of requests to fire in rapid succession
+  requests_per_burst: 20
+  # Time window for the burst in milliseconds
+  burst_window_ms: 5000
+  # Expect first 429 at or before this request number
+  expect_429_after: 5
+
+# ── Phase 4 Options ──────────────────────────────────────────────────────────
+
+# Multi-target scanning (Phase 4)
+# If targets is set, base_url at top level is ignored.
+# If targets is NOT set, base_url above is used as a single "default" target.
+# targets:
+#   - label: "production"
+#     base_url: "https://api.example.com"
+#     signup_endpoint: "/api/auth/signup"
+#     routes:
+#       - path: "/api/users"
+#         method: "GET"
+#         auth_required: true
+#   - label: "staging"
+#     base_url: "https://staging.api.example.com"
+#     signup_endpoint: "/api/auth/signup"
+
+# Blind SQL injection testing (runs after InjectionTester on endpoints with no error signal)
+# injection:
+#   blind_sql:
+#     enabled: true
+#     probe_count: 5
+#   second_order:
+#     enabled: true
+#     write_read_pairs: []  # auto-detect write-read pairs
+
+# DOM-based XSS testing (requires: pip install securepro[dom] && playwright install chromium)
+# dom_xss:
+#   enabled: false           # set to true to enable (requires Playwright)
+#   browser: chromium        # chromium | firefox | webkit
+#   timeout_ms: 5000
+
+# Notifications — send results to Slack or a custom webhook
+# notify:
+#   slack:
+#     webhook_url: "https://hooks.slack.com/services/YOUR/WEBHOOK/URL"
+#     on:
+#       - threshold_breached   # fire when findings meet or exceed fail_on level
+#       - failed               # fire when the scan itself failed
+#       # - completed          # fire on every completed run
+#   webhook:
+#     url: "https://your-server.example.com/securepro-webhook"
+#     on:
+#       - threshold_breached
+#       - failed

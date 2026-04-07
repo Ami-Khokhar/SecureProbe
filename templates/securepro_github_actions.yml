@@ -1,0 +1,67 @@
+# SecureProbe GitHub Actions Workflow Template
+#
+# USAGE:
+#   1. Copy this file to your project's .github/workflows/securepro.yml
+#   2. Add ANTHROPIC_API_KEY to your repository secrets
+#      (Settings → Secrets and variables → Actions → New repository secret)
+#   3. Add a securepro.yml config file to your repository root
+#   4. Push to main or staging to trigger the scan
+#
+# The workflow will:
+#   - Run a security scan on every push to main/staging
+#   - Run weekly on Mondays at 02:00 UTC
+#   - Upload the generated reports as a downloadable artifact
+#   - Exit with code 1 if any High or Critical findings are detected
+
+name: SecureProbe Security Scan
+
+on:
+  push:
+    branches:
+      - main
+      - staging
+  schedule:
+    # Every Monday at 02:00 UTC
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+    # Allow manual trigger from GitHub Actions UI
+
+jobs:
+  security-scan:
+    name: Run SecureProbe Security Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install SecureProbe
+        run: pip install securepro
+
+      - name: Create reports directory
+        run: mkdir -p reports
+
+      - name: Run SecureProbe security scan
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python -m securepro \
+            --config securepro.yml \
+            --fail-on high \
+            --output-path ./reports \
+            --output-format markdown,html
+        # Exit code 0 = clean run, exit code 1 = threshold breached, exit code 2 = scan error
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: securepro-reports-${{ github.run_number }}
+          path: reports/
+          retention-days: 90

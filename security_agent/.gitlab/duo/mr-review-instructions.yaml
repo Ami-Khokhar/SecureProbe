@@ -1,0 +1,40 @@
+# Custom MR Review Instructions for Security AgentX Suite
+# Place this file at .gitlab/duo/mr-review-instructions.yaml in your repository
+# GitLab Duo will use these instructions when reviewing merge requests
+
+review_guidelines:
+  general:
+    - Always check for proper error handling around GitLab API calls
+    - Verify no hardcoded secrets, API keys, or credentials in source code
+    - Ensure all user input is validated and sanitized before use
+    - Check that security-sensitive operations have audit logging
+    - Verify that authentication and authorization checks are present on all endpoints
+
+  security:
+    - No eval(), exec(), or dynamic code execution with user input
+    - No SQL string concatenation - use parameterized queries only
+    - Validate and sanitize all user inputs at system boundaries
+    - No sensitive data in console.log, print statements, or error messages
+    - CORS configuration must be explicit, not wildcard in production
+    - Cryptographic operations must use approved algorithms (no MD5/SHA1 for passwords)
+    - Session tokens must be generated with cryptographically secure random generators
+    - File operations must validate paths against traversal attacks
+    - Deserialization must use safe loaders (e.g., yaml.safe_load, not yaml.load)
+
+  dependencies:
+    - Check for known CVEs in new or updated dependencies
+    - Verify dependency versions are pinned to exact versions
+    - Flag dependencies with copyleft licenses (GPL, AGPL)
+    - Ensure no unnecessary dependencies are added
+
+  compliance:
+    - All API endpoints must require authentication
+    - Rate limiting must be present on authentication endpoints
+    - Error responses must not leak internal implementation details
+    - Sensitive data must be encrypted at rest and in transit
+    - All state-changing operations must have CSRF protection
+
+  testing:
+    - Security-sensitive code changes should have corresponding tests
+    - Test for both positive (valid input) and negative (malicious input) cases
+    - Mock external services in tests to avoid leaking test credentials

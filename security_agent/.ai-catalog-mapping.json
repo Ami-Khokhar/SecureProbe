@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "agents": {
+    "agents/vulnerability-scanner-agentx.yml": {
+      "name": "Vulnerability Scanner AgentX",
+      "status": "not_synced"
+    },
+    "agents/threat-modeler-agentx.yml": {
+      "name": "Threat Modeler AgentX",
+      "status": "not_synced"
+    },
+    "agents/secret-detector-agentx.yml": {
+      "name": "Secret Detector AgentX",
+      "status": "not_synced"
+    },
+    "agents/compliance-checker-agentx.yml": {
+      "name": "Compliance Checker AgentX",
+      "status": "not_synced"
+    },
+    "agents/dependency-auditor-agentx.yml": {
+      "name": "Dependency Auditor AgentX",
+      "status": "not_synced"
+    },
+    "agents/incident-responder-agentx.yml": {
+      "name": "Incident Responder AgentX",
+      "status": "not_synced"
+    }
+  },
+  "flows": {
+    "flows/full-security-audit-agentx.yml": {
+      "name": "Full Security Audit AgentX",
+      "status": "not_synced"
+    },
+    "flows/vulnerability-to-fix-agentx.yml": {
+      "name": "Vulnerability to Fix AgentX",
+      "status": "not_synced"
+    },
+    "flows/mr-security-gate-agentx.yml": {
+      "name": "MR Security Gate AgentX",
+      "status": "not_synced"
+    },
+    "flows/incident-response-agentx.yml": {
+      "name": "Incident Response AgentX",
+      "status": "not_synced"
+    }
+  }
+}
