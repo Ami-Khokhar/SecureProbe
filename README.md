@@ -4,6 +4,8 @@
 
 SecureProbe is an intelligent, AI-augmented security testing agent that audits REST APIs for common vulnerabilities. It automatically discovers endpoints, runs focused security tests, and generates professional reports enriched by Claude AI analysis—all driven by a simple configuration file or Python API.
 
+This agent was made as a Flow for the Gitlab AI Hackathon , this is just recreation of that flow as a standalone system
+
 ---
 
 ## Features
